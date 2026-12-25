@@ -31,6 +31,29 @@ uv run spesa-cli demo
 
 Every tool returns structured data plus a concise `voice_response` ready for TTS / earpiece playback.
 
+### Tool hints
+
+Every tool publishes the MCP hints `readOnlyHint` and `destructiveHint`, so a client can decide which calls need a confirmation:
+
+| Tool | `readOnlyHint` | `destructiveHint` | Why |
+| --- | --- | --- | --- |
+| `get_remaining_items` | true | false | Only reads the active trip |
+| `add_item` | false | false | Adds or updates an item of the active trip, creates the trip if there is none |
+| `mark_in_cart` | false | false | Checks items off the list |
+| `import_receipts` | false | false | Adds receipts and habits |
+| `plan_shopping_trip` | false | true | Archives the trip in progress and starts a new one |
+| `finish_trip` | false | true | Closes the trip in progress |
+| `sync_offers` | false | true | Can delete the stored offers of the source |
+| `import_flyer` | false | true | Can delete the stored offers of the source |
+
+A tool that writes in any way is never declared read only, because [Genius](https://github.com/Rinascimento-Tech/genius) runs a read only tool without a question. Genius asks for a confirmation before every other tool of this server, until the owner sets a rule for it. For example, to add items to the list without a question:
+
+```bash
+genius policy set spesa-mcp add_item run
+```
+
+The command needs a version of Genius that includes `genius policy`. `spesa-mcp` is the id of this server in Genius.
+
 ## Connecting to an MCP client (Manent / Hermes / Claude / Agy)
 
 ```json

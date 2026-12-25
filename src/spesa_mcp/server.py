@@ -6,12 +6,17 @@ import os
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
 
 from .db import DEFAULT_DB_PATH, SpesaDB
 from .flyers import import_flyer_pdf
 from .offers import load_offers_from_json
 from .planner import ShoppingPlanner
 from .receipts import import_generic_receipts_json, import_lidl_txt_directory
+
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False)
+WRITES_WITHOUT_LOSS = ToolAnnotations(read_only_hint=False, destructive_hint=False)
+DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True)
 
 
 def create_server(db_path: Path | str | None = None) -> MCPServer:
@@ -27,7 +32,7 @@ def create_server(db_path: Path | str | None = None) -> MCPServer:
         ),
     )
 
-    @mcp.tool()
+    @mcp.tool(annotations=DESTRUCTIVE)
     def plan_shopping_trip(
         items: list[str] | None = None,
         top_habits_limit: int = 6,
@@ -45,30 +50,30 @@ def create_server(db_path: Path | str | None = None) -> MCPServer:
             default_store=default_store,
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=WRITES_WITHOUT_LOSS)
     def add_item(name: str, store: str | None = None, on_date: str | None = None) -> dict:
         """CALL IMMEDIATELY when the user asks to add a product to the shopping list ('aggiungi ... alla spesa')."""
         return planner.add_item(name, store=store, on_date=on_date)
 
-    @mcp.tool()
+    @mcp.tool(annotations=READ_ONLY)
     def get_remaining_items(current_store: str | None = None) -> dict:
         """CALL IMMEDIATELY when the user asks what they still need to buy ('cosa dovevo comprare?', 'cosa manca?').
         Pass `current_store` (e.g. 'Coop', 'Lidl') if the user mentions which supermarket they are in."""
         return planner.get_remaining_items(current_store=current_store)
 
-    @mcp.tool()
+    @mcp.tool(annotations=WRITES_WITHOUT_LOSS)
     def mark_in_cart(item_names: list[str], current_store: str | None = None) -> dict:
         """CALL IMMEDIATELY when the user says they picked up or put items in the cart
         ('ho preso...', 'togli dalla lista...', 'messo nel carrello...')."""
         return planner.mark_in_cart(item_names, current_store=current_store)
 
-    @mcp.tool()
+    @mcp.tool(annotations=DESTRUCTIVE)
     def finish_trip() -> dict:
         """CALL IMMEDIATELY when the user is at checkout or says they finished shopping
         ('sono alla cassa', 'ho finito la spesa', 'chiudi la spesa'). Returns exact EUR saved."""
         return planner.finish_trip()
 
-    @mcp.tool()
+    @mcp.tool(annotations=DESTRUCTIVE)
     def sync_offers(json_path: str, source: str = "local", replace_source: bool = False) -> dict:
         """Load supermarket promotional offers from a local JSON file."""
         count = load_offers_from_json(db, json_path, source=source, replace_source=replace_source)
@@ -78,7 +83,7 @@ def create_server(db_path: Path | str | None = None) -> MCPServer:
             "voice_response": f"Caricate {count} offerte aggiornate.",
         }
 
-    @mcp.tool()
+    @mcp.tool(annotations=DESTRUCTIVE)
     def import_flyer(
         pdf_path: str,
         store: str,
@@ -98,7 +103,7 @@ def create_server(db_path: Path | str | None = None) -> MCPServer:
         res["voice_response"] = f"Estratte {res['loaded_offers']} offerte dal volantino {store}."
         return res
 
-    @mcp.tool()
+    @mcp.tool(annotations=WRITES_WITHOUT_LOSS)
     def import_receipts(path: str, format: str = "lidl_txt_dir") -> dict:
         """Import purchase history from Lidl TXT receipts directory or a generic JSON file."""
         if format == "lidl_txt_dir":
